@@ -1,5 +1,9 @@
 # vdb
 
+[![Docs](https://img.shields.io/badge/docs-pniemczyk.github.io%2Fvdb-blue?style=flat-square)](https://pniemczyk.github.io/vdb/)
+[![Gem Version](https://img.shields.io/gem/v/vdb?style=flat-square)](https://rubygems.org/gems/vdb)
+[![License](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
+
 An interactive database ERD visualiser for Rails apps. Reads your `db/schema.rb`, infers foreign-key relationships, and renders a D3 force-directed diagram at any path you choose.
 
 **Development use only.** Do not mount this in production without authentication.
