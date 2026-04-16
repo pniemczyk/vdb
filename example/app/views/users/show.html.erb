@@ -1,0 +1,22 @@
+<% content_for :title, @user.name %>
+
+<%= link_to "&larr; All Users", users_path, style: "color: #6366f1; text-decoration: none;" %>
+
+<h2 style="margin-top: 1rem;"><%= @user.name %></h2>
+<p style="color: #64748b;"><%= @user.email %></p>
+<% if @user.bio.present? %><p><%= @user.bio %></p><% end %>
+
+<% if @user.reviewer %>
+  <div style="background: #f0fdf4; border: 1px solid #86efac; border-radius: 8px; padding: 1rem; margin: 1rem 0;">
+    <h3 style="margin: 0 0 0.5rem; color: #166534;">Reviewer Profile</h3>
+    <p style="margin: 0; color: #15803d;">
+      Specialization: <%= @user.reviewer.specialization %>
+      <% if @user.reviewer.rating %> &middot; Avg rating: <%= @user.reviewer.rating %><% end %>
+    </p>
+  </div>
+<% end %>
+
+<h3>Posts (<%= @user.posts.count %>)</h3>
+<% @user.posts.each do |post| %>
+  <p><%= link_to post.title, post_path(post), style: "color: #6366f1;" %></p>
+<% end %>

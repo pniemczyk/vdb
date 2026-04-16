@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>vdb Docs — Overview</title>
+  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="sidebar-header">
+    <a href="index.html" class="sidebar-logo">vdb</a>
+    <span class="sidebar-tagline">Interactive ERD for Rails</span>
+    <span class="sidebar-version">v0.1.0</span>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-group">
+      <div class="nav-group-label">Getting Started</div>
+      <a href="index.html" class="active">Overview</a>
+      <a href="getting-started.html">Installation</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-group-label">Reference</div>
+      <a href="configuration.html">Configuration</a>
+      <a href="how-it-works.html">How It Works</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-group-label">Guides</div>
+      <a href="example.html">Example App</a>
+      <a href="security.html">Security</a>
+    </div>
+  </nav>
+  <div class="sidebar-footer">
+    <a href="https://github.com/pniemczyk/vdb" target="_blank">&#9654; GitHub</a>
+  </div>
+</aside>
+
+<div class="topbar">
+  <button class="hamburger" id="sidebarToggle" aria-label="Toggle navigation">&#9776;</button>
+  <a href="index.html" class="topbar-home">vdb Docs</a>
+  <span class="topbar-sep">&rsaquo;</span>
+  <span class="topbar-current">Overview</span>
+</div>
+
+<div class="layout">
+  <main class="content">
+    <div class="content-card">
+
+      <div class="hero">
+        <h1>vdb — Interactive ERD visualiser for Rails</h1>
+        <p>Mount a self-contained, D3-powered entity-relationship diagram in any Rails app. Zero asset-pipeline dependencies. Reads <code>db/schema.rb</code>, infers foreign keys, renders a live force-directed graph.</p>
+        <div class="hero-buttons">
+          <a href="getting-started.html" class="btn btn-primary">Get Started</a>
+          <a href="example.html" class="btn btn-secondary">See Example</a>
+          <a href="https://github.com/pniemczyk/vdb" class="btn btn-secondary">GitHub</a>
+        </div>
+      </div>
+
+      <div class="screenshot-wrap" style="margin-bottom:32px;">
+        <img src="assets/images/erd-wide.png" alt="vdb ERD visualiser showing a blog schema with 7 tables and their relationships">
+        <div class="screenshot-caption">The blog example app — 7 tables, crow's-foot cardinality, dark D3 canvas. Visit <code>/dev/erd</code> in any Rails app.</div>
+      </div>
+
+      <h2 id="features">Features</h2>
+      <div class="feature-grid">
+        <div class="feature-card">
+          <span class="feature-icon">&#128202;</span>
+          <h3>Auto-parsed schema</h3>
+          <p>Reads <code>db/schema.rb</code> at request time. No generators, no separate config. Multiple schema files supported via tabs.</p>
+        </div>
+        <div class="feature-card">
+          <span class="feature-icon">&#128279;</span>
+          <h3>FK inference</h3>
+          <p>Detects relationships from <code>add_foreign_key</code> declarations <em>and</em> implicit <code>*_id</code> column naming. Never misses a link.</p>
+        </div>
+        <div class="feature-card">
+          <span class="feature-icon">&#10006;</span>
+          <h3>Crow's-foot notation</h3>
+          <p>Every relationship line carries correct cardinality markers — crow's-foot for many, single-tick for one. 1:1 detected via unique indexes.</p>
+        </div>
+        <div class="feature-card">
+          <span class="feature-icon">&#128269;</span>
+          <h3>Table search</h3>
+          <p>Type in the search box to instantly dim non-matching tables. Indispensable for schemas with 50+ tables.</p>
+        </div>
+        <div class="feature-card">
+          <span class="feature-icon">&#128064;</span>
+          <h3>Relationship highlighting</h3>
+          <p>Click any table header to highlight its direct neighbours and relationships; everything else fades back.</p>
+        </div>
+        <div class="feature-card">
+          <span class="feature-icon">&#128205;</span>
+          <h3>Persistent positions</h3>
+          <p>Drag nodes to rearrange, zoom in/out, fit to screen. Positions saved to <code>localStorage</code> per database so your layout survives refreshes.</p>
+        </div>
+        <div class="feature-card">
+          <span class="feature-icon">&#128274;</span>
+          <h3>Optional Basic Auth</h3>
+          <p>Set <code>username</code> and <code>password</code> in the initializer to gate access. Secure comparison — no timing attacks.</p>
+        </div>
+        <div class="feature-card">
+          <span class="feature-icon">&#9889;</span>
+          <h3>Zero asset-pipeline deps</h3>
+          <p>D3 v7 and Stimulus 3 loaded from CDN. Drop in the gem — no Webpacker, no importmaps, no asset recompilation needed.</p>
+        </div>
+      </div>
+
+      <h2 id="quick-start">Quick Start</h2>
+
+      <ol class="step-list">
+        <li>
+          <div>
+            <strong>Add the gem</strong>
+            Add to your <code>Gemfile</code> inside the <code>:development</code> group:
+          </div>
+        </li>
+      </ol>
+
+      <pre><code class="language-ruby">group :development do
+  gem 'vdb'
+end</code></pre>
+
+      <ol class="step-list" start="2">
+        <li>
+          <div>
+            <strong>Mount the engine</strong>
+            In <code>config/routes.rb</code>:
+          </div>
+        </li>
+      </ol>
+
+      <pre><code class="language-ruby">Rails.application.routes.draw do
+  mount Vdb::Engine, at: '/dev/erd'
+  # … rest of your routes
+end</code></pre>
+
+      <ol class="step-list" start="3">
+        <li>
+          <div>
+            <strong>Visit the ERD</strong>
+            Start your server and open <code>http://localhost:3000/dev/erd</code>.
+            That's it — no configuration required.
+          </div>
+        </li>
+      </ol>
+
+      <div class="callout callout-tip">
+        <strong>Tip</strong>
+        Run <code>rails vdb:install</code> to auto-mount the engine and generate a starter initializer in one step.
+      </div>
+
+      <h2 id="what-you-get">What you get</h2>
+      <p>A self-contained dark-mode dashboard at <code>/dev/erd</code> that:</p>
+      <ul>
+        <li>Renders all your tables as draggable node cards with columns and types</li>
+        <li>Draws relationship lines with correct crow's-foot / single-tick notation</li>
+        <li>Highlights foreign-key columns in cyan</li>
+        <li>Lets you search, zoom, fit-to-screen, and reset layout</li>
+        <li>Supports multiple schema files (e.g. a secondary <code>audit_schema.rb</code>) as tabs</li>
+      </ul>
+
+      <h2 id="excluded-tables">Auto-excluded tables</h2>
+      <p>Rails internals and Solid* framework tables are hidden automatically so your ERD stays clean:</p>
+      <ul>
+        <li><code>active_storage_*</code>, <code>action_text_rich_texts</code></li>
+        <li><code>ar_internal_metadata</code>, <code>schema_migrations</code></li>
+        <li><code>solid_cache_*</code>, <code>solid_queue_*</code>, <code>solid_cable_*</code></li>
+      </ul>
+
+      <h2 id="requirements">Requirements</h2>
+      <table>
+        <thead><tr><th>Dependency</th><th>Version</th></tr></thead>
+        <tbody>
+          <tr><td>Ruby</td><td>&ge; 3.1</td></tr>
+          <tr><td>Rails</td><td>&ge; 7.0, &lt; 9</td></tr>
+          <tr><td>D3.js</td><td>v7 (CDN)</td></tr>
+          <tr><td>Stimulus</td><td>v3 (CDN)</td></tr>
+        </tbody>
+      </table>
+
+      <footer>
+        vdb v0.1.0 &mdash; MIT License &mdash;
+        <a href="https://github.com/pniemczyk/vdb">GitHub</a>
+      </footer>
+    </div>
+  </main>
+
+  <aside class="toc-sidebar">
+    <div class="toc-inner">
+      <div class="toc-title">On this page</div>
+      <nav id="toc"></nav>
+    </div>
+  </aside>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/docs.js"></script>
+</body>
+</html>

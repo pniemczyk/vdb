@@ -1,0 +1,21 @@
+<% content_for :title, @reviewer.user.name %>
+
+<%= link_to "&larr; All Reviewers", reviewers_path, style: "color: #6366f1; text-decoration: none;" %>
+
+<h2 style="margin-top: 1rem;"><%= @reviewer.user.name %></h2>
+<p style="color: #64748b;">
+  Specialization: <strong><%= @reviewer.specialization %></strong>
+  <% if @reviewer.verified_at %>&middot; <span style="color: #10b981;">&#10003; Verified</span><% end %>
+</p>
+<% if @reviewer.bio.present? %><p><%= @reviewer.bio %></p><% end %>
+
+<h3>Reviews (<%= @reviewer.reviews.count %>)</h3>
+<% @reviewer.reviews.each do |review| %>
+  <div style="border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.75rem; margin-bottom: 0.75rem;">
+    <p style="margin: 0 0 0.25rem; font-weight: 500;">
+      <%= link_to review.post.title, post_path(review.post), style: "color: #6366f1;" %>
+      &middot; Rating: <%= review.rating %>/5
+    </p>
+    <p style="margin: 0; color: #374151;"><%= review.content %></p>
+  </div>
+<% end %>

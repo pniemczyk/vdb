@@ -1,0 +1,20 @@
+<% content_for :title, "Posts" %>
+
+<h2>Posts</h2>
+
+<% if @posts.any? %>
+  <% @posts.each do |post| %>
+    <article style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 1rem; margin-bottom: 1rem;">
+      <h3 style="margin: 0 0 0.5rem;">
+        <%= link_to post.title, post_path(post), style: "color: #1a1a2e; text-decoration: none;" %>
+      </h3>
+      <p style="margin: 0; color: #64748b; font-size: 0.875rem;">
+        By <%= post.user.name %> &middot;
+        <%= post.tags.map(&:name).join(', ') %>
+        &middot; <%= post.reviews.count %> review(s)
+      </p>
+    </article>
+  <% end %>
+<% else %>
+  <p style="color: #64748b;">No posts yet. Run <code>bin/rails db:seed</code> to load sample data.</p>
+<% end %>

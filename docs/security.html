@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>vdb Docs — Security</title>
+  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="sidebar-header">
+    <a href="index.html" class="sidebar-logo">vdb</a>
+    <span class="sidebar-tagline">Interactive ERD for Rails</span>
+    <span class="sidebar-version">v0.1.0</span>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-group">
+      <div class="nav-group-label">Getting Started</div>
+      <a href="index.html">Overview</a>
+      <a href="getting-started.html">Installation</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-group-label">Reference</div>
+      <a href="configuration.html">Configuration</a>
+      <a href="how-it-works.html">How It Works</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-group-label">Guides</div>
+      <a href="example.html">Example App</a>
+      <a href="security.html" class="active">Security</a>
+    </div>
+  </nav>
+  <div class="sidebar-footer">
+    <a href="https://github.com/pniemczyk/vdb" target="_blank">&#9654; GitHub</a>
+  </div>
+</aside>
+
+<div class="topbar">
+  <button class="hamburger" id="sidebarToggle" aria-label="Toggle navigation">&#9776;</button>
+  <a href="index.html" class="topbar-home">vdb Docs</a>
+  <span class="topbar-sep">&rsaquo;</span>
+  <span class="topbar-current">Security</span>
+</div>
+
+<div class="layout">
+  <main class="content">
+    <div class="content-card">
+
+      <h1>Security</h1>
+      <p>vdb renders your full database schema. That is sensitive information. This page covers the recommended practices for keeping it safe.</p>
+
+      <div class="callout callout-warning">
+        <strong>Never expose vdb in production without authentication.</strong>
+        The schema reveals table names, column names, data types, indexes, and relationships — everything an attacker needs to craft targeted SQL injection or enumerate PII fields.
+      </div>
+
+      <h2 id="development-only">Development-only mounting</h2>
+      <p>The simplest and most robust guard is to only mount the engine in development:</p>
+
+      <pre><code class="language-ruby"># config/routes.rb
+
+Rails.application.routes.draw do
+  if Rails.env.development?
+    mount Vdb::Engine, at: '/dev/erd'
+  end
+
+  # …
+end</code></pre>
+
+      <p>This means the route does not exist at all in staging or production — no auth bypass possible.</p>
+
+      <hr>
+
+      <h2 id="basic-auth">HTTP Basic Auth</h2>
+      <p>If you need the ERD accessible on a non-local environment (e.g. a shared staging server), enable Basic Auth via the config:</p>
+
+      <pre><code class="language-ruby"># config/initializers/vdb.rb
+
+return unless Rails.env.development? || Rails.env.staging?
+
+Vdb.configure do |c|
+  c.username = ENV.fetch('VDB_USER')
+  c.password = ENV.fetch('VDB_PASS')
+end</code></pre>
+
+      <p>Both values must be non-<code>nil</code> for auth to activate. The comparison uses <code>ActiveSupport::SecurityUtils.secure_compare</code> — a constant-time string comparison that prevents timing attacks.</p>
+
+      <div class="callout callout-note">
+        <strong>Note</strong>
+        HTTP Basic Auth credentials are sent on every request in a Base64-encoded header.
+        Always serve the ERD over HTTPS when enabling auth on a shared server.
+      </div>
+
+      <h3 id="env-vars">Environment variable setup</h3>
+      <p>Set the credentials as environment variables — never commit them to source control:</p>
+
+      <pre><code class="language-bash"># .env (never commit this file)
+VDB_USER=admin
+VDB_PASS=a-long-random-secret-string</code></pre>
+
+      <pre><code class="language-bash"># Or export directly in your shell
+export VDB_USER=admin
+export VDB_PASS=a-long-random-secret-string</code></pre>
+
+      <hr>
+
+      <h2 id="csp">Content Security Policy</h2>
+      <p>vdb loads D3.js and Stimulus from <strong>jsDelivr CDN</strong>. If your app enforces a strict CSP, you need to permit these sources for <code>script-src</code>:</p>
+
+      <pre><code class="language-ruby"># config/initializers/content_security_policy.rb
+
+Rails.application.configure do
+  config.content_security_policy do |policy|
+    policy.script_src :self,
+                      'https://cdnjs.cloudflare.com'  # highlight.js (docs only)
+
+    # vdb loads from jsDelivr:
+    policy.script_src_attr :none
+    policy.script_src_elem :self,
+                            'https://cdn.jsdelivr.net'
+  end
+end</code></pre>
+
+      <div class="callout callout-tip">
+        <strong>Tip</strong>
+        Apply CDN exceptions only in <code>Rails.env.development?</code> blocks so production CSP stays strict.
+      </div>
+
+      <hr>
+
+      <h2 id="data-exposure">What data is exposed</h2>
+      <p>vdb reads <strong>only</strong> <code>db/schema.rb</code> (or the configured schema files). It never:</p>
+      <ul>
+        <li>Queries the database</li>
+        <li>Reads table contents or row counts</li>
+        <li>Accesses Rails credentials, secrets, or environment variables</li>
+        <li>Makes outbound HTTP requests (schema is read from disk)</li>
+      </ul>
+
+      <p>The schema file itself reveals:</p>
+      <ul>
+        <li>Table and column names</li>
+        <li>Column types and null constraints</li>
+        <li>Index definitions (including unique indexes)</li>
+        <li>Foreign-key declarations</li>
+      </ul>
+
+      <p>This is enough to understand your entire data model. Treat it accordingly.</p>
+
+      <hr>
+
+      <h2 id="checklist">Security checklist</h2>
+      <table>
+        <thead><tr><th>Environment</th><th>Recommended setup</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>Local development</td>
+            <td>No auth needed. Default config is sufficient.</td>
+          </tr>
+          <tr>
+            <td>Shared / remote development</td>
+            <td>Enable Basic Auth via env vars. Use HTTPS.</td>
+          </tr>
+          <tr>
+            <td>Staging</td>
+            <td>Use Basic Auth + environment guard. Or skip mounting entirely.</td>
+          </tr>
+          <tr>
+            <td>Production</td>
+            <td><strong>Do not mount.</strong> Wrap mount in <code>if Rails.env.development?</code>.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <footer>
+        vdb v0.1.0 &mdash; MIT License &mdash;
+        <a href="https://github.com/pniemczyk/vdb">GitHub</a>
+      </footer>
+    </div>
+  </main>
+
+  <aside class="toc-sidebar">
+    <div class="toc-inner">
+      <div class="toc-title">On this page</div>
+      <nav id="toc"></nav>
+    </div>
+  </aside>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/docs.js"></script>
+</body>
+</html>

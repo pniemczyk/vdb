@@ -1,0 +1,13 @@
+class CreateTags < ActiveRecord::Migration[8.1]
+  def change
+    create_table :tags do |t|
+      t.string :name
+      t.string :slug
+      t.string :color
+
+      t.timestamps
+    end
+    add_index :tags, :name, unique: true
+    add_index :tags, :slug, unique: true
+  end
+end

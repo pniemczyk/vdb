@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="vdb-dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= content_for?(:title) ? yield(:title) : (Vdb.config.title || 'Database ERD') %></title>
+
+  <%# D3.js and Stimulus from CDN — no asset pipeline required %>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@hotwired/stimulus@3/dist/stimulus.umd.js"></script>
+
+  <style>
+    /* ── Reset & base ───────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      /* Colour palette — close to DaisyUI "night" theme so the variables
+         the ERD controller reads from getComputedStyle resolve correctly. */
+      --color-base-100:        #1d232a;
+      --color-base-200:        #191e24;
+      --color-base-300:        #15191e;
+      --color-base-content:    #a6adba;
+      --color-primary:         #38bdf8;
+      --color-primary-content: #003653;
+      --color-secondary:       #818cf8;
+      --color-accent:          #f471b5;
+      --color-neutral:         #2a323c;
+      --color-neutral-content: #a6adba;
+      --color-info:            #0ca6e9;
+      --color-success:         #2bd4bd;
+      --color-warning:         #f4c152;
+      --color-error:           #fb6f84;
+
+      /* Typography */
+      --font-sans: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      --font-mono: ui-monospace, 'Cascadia Code', 'Fira Mono', monospace;
+
+      color-scheme: dark;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--color-base-100);
+      color: var(--color-base-content);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    /* ── Nav bar ────────────────────────────────────────────────────────── */
+    .vdb-nav {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 0 20px;
+      height: 52px;
+      background: var(--color-base-200);
+      border-bottom: 1px solid var(--color-base-300);
+      flex-shrink: 0;
+    }
+    .vdb-nav-brand {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--color-primary);
+      letter-spacing: .04em;
+    }
+    .vdb-nav-brand span { opacity: .5; font-weight: 400; }
+    .vdb-nav-sep { flex: 1; }
+    .vdb-badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--color-warning);
+      color: var(--color-base-100);
+      font-weight: 600;
+      letter-spacing: .04em;
+    }
+
+    /* ── Layout wrapper ─────────────────────────────────────────────────── */
+    .vdb-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+    .vdb-content {
+      flex: 1;
+      overflow: hidden;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Tabs ───────────────────────────────────────────────────────────── */
+    .vdb-tabs {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--color-base-300);
+      padding-bottom: 0;
+    }
+    .vdb-tab {
+      padding: 6px 16px;
+      font-size: 13px;
+      font-family: var(--font-mono);
+      color: var(--color-base-content);
+      opacity: .6;
+      text-decoration: none;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+      transition: opacity .15s, border-color .15s;
+    }
+    .vdb-tab:hover  { opacity: 1; }
+    .vdb-tab.active { opacity: 1; color: var(--color-primary); border-color: var(--color-primary); }
+
+    /* ── ERD container ──────────────────────────────────────────────────── */
+    .erd-wrap {
+      flex: 1;
+      position: relative;
+      background: var(--color-base-200);
+      border: 1px solid var(--color-base-300);
+      border-radius: 8px;
+      overflow: hidden;
+      min-height: 400px;
+    }
+    .erd-toolbar {
+      position: absolute; top: 10px; right: 10px; z-index: 10;
+      display: flex; gap: 6px;
+    }
+    .erd-search {
+      position: absolute; top: 10px; left: 10px; z-index: 10;
+    }
+
+    /* ── Buttons ────────────────────────────────────────────────────────── */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      gap: 6px; padding: 6px 12px; border-radius: 6px; font-size: 13px;
+      font-family: var(--font-sans); font-weight: 500; cursor: pointer;
+      border: 1px solid transparent; transition: background .15s, opacity .15s;
+      text-decoration: none; white-space: nowrap;
+    }
+    .btn-ghost {
+      background: transparent;
+      border-color: var(--color-base-300);
+      color: var(--color-base-content);
+    }
+    .btn-ghost:hover { background: var(--color-base-300); }
+    .btn-icon { width: 32px; height: 32px; padding: 0; }
+
+    /* ── Search input ───────────────────────────────────────────────────── */
+    .vdb-search-input {
+      background: color-mix(in oklch, var(--color-base-100) 90%, transparent);
+      border: 1px solid var(--color-base-300);
+      border-radius: 6px;
+      color: var(--color-base-content);
+      font-size: 13px;
+      padding: 5px 10px;
+      width: 200px;
+      outline: none;
+      backdrop-filter: blur(4px);
+    }
+    .vdb-search-input::placeholder { opacity: .45; }
+    .vdb-search-input:focus { border-color: var(--color-primary); }
+
+    /* ── SVG ERD styles ─────────────────────────────────────────────────── */
+    .table-card      { fill: var(--color-base-200); stroke: var(--color-base-300);
+                       stroke-width: 1.5; filter: drop-shadow(0 2px 8px rgb(0 0 0 / .4)); }
+    .table-header-bg { fill: var(--color-primary); fill-opacity: .9; }
+    .table-name      { fill: var(--color-primary-content); font-size: 12px; font-weight: 700;
+                       font-family: var(--font-mono); }
+    .field-name      { fill: var(--color-base-content); font-size: 11px; font-family: var(--font-mono); }
+    .field-name.fk   { fill: var(--color-secondary); }
+    .field-type      { fill: var(--color-base-content); fill-opacity: .45; font-size: 10px;
+                       font-family: var(--font-mono); }
+    .field-divider   { stroke: var(--color-base-300); stroke-width: 0.5; }
+    .erd-link        { transition: opacity .2s; }
+    .link-card       { fill: var(--color-base-content); fill-opacity: .4; font-size: 10px;
+                       font-family: var(--font-mono); font-weight: 600; pointer-events: none; }
+
+    .table-node.dimmed { opacity: .15; }
+    .erd-link.dimmed   { opacity: .05; }
+    .card-label.dimmed { opacity: .05; }
+  </style>
+</head>
+<body>
+  <div class="vdb-shell">
+    <nav class="vdb-nav">
+      <div class="vdb-nav-brand">vdb</div>
+      <div class="vdb-nav-sep"></div>
+      <span class="vdb-badge">development only</span>
+    </nav>
+
+    <div class="vdb-content">
+      <%= yield %>
+    </div>
+  </div>
+
+  <script>
+    // ── Register the ERD Stimulus controller ──────────────────────────────
+    // Uses the UMD build of Stimulus loaded from CDN above.
+    (function () {
+      const { Application, Controller } = Stimulus;
+
+      const ROW_H  = 24;
+      const HEAD_H = 32;
+      const COL_W  = 200;
+      const PAD    = 12;
+      const R_CORNER = 6;
+      const STORAGE_KEY_PREFIX = 'vdb_erd_positions';
+
+      function linkColor(el) {
+        return getComputedStyle(el).getPropertyValue('--color-base-content').trim() || '#a6adba';
+      }
+
+      class ErdController extends Controller {
+        static targets = ['svg', 'search'];
+        static values  = { graph: Object, parseUrl: String, database: String };
+
+        connect() {
+          this._zoom = null;
+          this._sim  = null;
+          this._nodes = [];
+          this._links = [];
+          this._highlighted = null;
+
+          if (this.graphValue?.nodes?.length) {
+            requestAnimationFrame(() => this._render(this.graphValue));
+          }
+
+          this._resizeFn = () => this._onResize();
+          window.addEventListener('resize', this._resizeFn);
+        }
+
+        disconnect() {
+          this._sim?.stop();
+          window.removeEventListener('resize', this._resizeFn);
+        }
+
+        // ── search ────────────────────────────────────────────────────────
+
+        search(e) {
+          const q = e.target.value.trim().toLowerCase();
+          d3.select(this.svgTarget)
+            .selectAll('g.table-node')
+            .classed('dimmed', (d) => !!q && !d.id.toLowerCase().includes(q));
+        }
+
+        // ── zoom controls ─────────────────────────────────────────────────
+
+        zoomIn()  { d3.select(this.svgTarget).transition().call(this._zoom.scaleBy, 1.3); }
+        zoomOut() { d3.select(this.svgTarget).transition().call(this._zoom.scaleBy, 0.77); }
+
+        zoomFit() {
+          const svgEl  = this.svgTarget;
+          const canvas = svgEl.querySelector('.canvas');
+          if (!canvas) return;
+          const box = canvas.getBBox();
+          if (!box.width || !box.height) return;
+          const W     = svgEl.clientWidth  || 960;
+          const H     = svgEl.clientHeight || 600;
+          const scale = Math.min(W / box.width, H / box.height) * 0.88;
+          const tx    = W / 2 - scale * (box.x + box.width  / 2);
+          const ty    = H / 2 - scale * (box.y + box.height / 2);
+          d3.select(svgEl).transition().duration(600)
+            .call(this._zoom.transform, d3.zoomIdentity.translate(tx, ty).scale(scale));
+        }
+
+        resetLayout() {
+          try { localStorage.removeItem(this._storageKey()); } catch (_) {}
+          this._render(this.graphValue);
+        }
+
+        // ── render ────────────────────────────────────────────────────────
+
+        _render(graph) {
+          const svgEl = this.svgTarget;
+          svgEl.innerHTML = '';
+
+          const W = svgEl.clientWidth  || 960;
+          const H = svgEl.clientHeight || 600;
+          const svg = d3.select(svgEl);
+          const defs = svg.append('defs');
+          const LC   = linkColor(svgEl);
+
+          // Arrow head (one-end)
+          defs.append('marker')
+            .attr('id', 'vdb-arrow').attr('viewBox', '0 -5 10 10')
+            .attr('refX', 10).attr('refY', 0)
+            .attr('markerWidth', 7).attr('markerHeight', 7).attr('orient', 'auto')
+            .append('path').attr('d', 'M0,-5L10,0L0,5').attr('fill', LC);
+
+          // Crow's foot (many-end)
+          const cfm = defs.append('marker')
+            .attr('id', 'vdb-crow').attr('viewBox', '-1 -7 10 14')
+            .attr('refX', 0).attr('refY', 0)
+            .attr('markerWidth', 9).attr('markerHeight', 9).attr('orient', 'auto');
+          cfm.append('line').attr('x1',0).attr('y1',0).attr('x2',8).attr('y2',-6).attr('stroke',LC).attr('stroke-width',1.5);
+          cfm.append('line').attr('x1',0).attr('y1',0).attr('x2',8).attr('y2', 0).attr('stroke',LC).attr('stroke-width',1.5);
+          cfm.append('line').attr('x1',0).attr('y1',0).attr('x2',8).attr('y2', 6).attr('stroke',LC).attr('stroke-width',1.5);
+
+          // Single tick (one-end source)
+          const om = defs.append('marker')
+            .attr('id', 'vdb-one').attr('viewBox', '-1 -6 5 12')
+            .attr('refX', 0).attr('refY', 0)
+            .attr('markerWidth', 5).attr('markerHeight', 7).attr('orient', 'auto');
+          om.append('line').attr('x1',0).attr('y1',-6).attr('x2',0).attr('y2',6).attr('stroke',LC).attr('stroke-width',1.5);
+
+          const canvas = svg.append('g').attr('class', 'canvas');
+
+          this._zoom = d3.zoom().scaleExtent([0.1, 3])
+            .on('zoom', (e) => canvas.attr('transform', e.transform));
+          svg.call(this._zoom).on('dblclick.zoom', null);
+
+          const saved = this._loadPositions();
+          this._nodes = graph.nodes.map((n) => {
+            const pos = saved[n.id];
+            return pos ? { ...n, x: pos.x, y: pos.y, fx: pos.x, fy: pos.y } : { ...n };
+          });
+          this._links = graph.links.map((l) => ({
+            source: l.from, target: l.to, fromCard: l.fromCard, toCard: l.toCard,
+          }));
+
+          const tableH = (n) => HEAD_H + (n.fields?.length || 0) * ROW_H + PAD;
+          const allPositioned = this._nodes.every((n) => n.fx != null);
+
+          const linkLayer  = canvas.append('g').attr('class', 'links');
+          const labelLayer = canvas.append('g').attr('class', 'link-labels');
+          const nodeLayer  = canvas.append('g').attr('class', 'nodes');
+
+          this._sim = d3.forceSimulation(this._nodes)
+            .force('link', d3.forceLink(this._links).id((d) => d.id).distance(320))
+            .force('charge', d3.forceManyBody().strength(-900))
+            .force('center', d3.forceCenter(W / 2, H / 2))
+            .force('collide', d3.forceCollide(150))
+            .on('tick', tick);
+
+          const link = linkLayer.selectAll('path.erd-link').data(this._links).join('path')
+            .attr('class', 'erd-link')
+            .attr('stroke', LC).attr('stroke-width', 1.5).attr('fill', 'none')
+            .attr('marker-end', 'url(#vdb-arrow)')
+            .attr('marker-start', (d) => d.fromCard === 'many' ? 'url(#vdb-crow)' : 'url(#vdb-one)');
+
+          const cardLabel = labelLayer.selectAll('g.card-label').data(this._links).join('g').attr('class', 'card-label');
+          cardLabel.append('text').attr('class', 'link-card from-card')
+            .attr('text-anchor', 'middle').attr('dominant-baseline', 'middle')
+            .text((d) => d.fromCard === 'many' ? 'N' : '1');
+          cardLabel.append('text').attr('class', 'link-card to-card')
+            .attr('text-anchor', 'middle').attr('dominant-baseline', 'middle').text('1');
+
+          const self = this;
+          const node = nodeLayer.selectAll('g.table-node').data(this._nodes, (d) => d.id).join('g')
+            .attr('class', 'table-node').attr('cursor', 'grab')
+            .call(d3.drag()
+              .on('start', (e, d) => { if (!e.active) self._sim.alphaTarget(0.15).restart(); d.fx = d.x; d.fy = d.y; })
+              .on('drag',  (e, d) => { d.fx = e.x; d.fy = e.y; })
+              .on('end',   (e, _d) => { if (!e.active) self._sim.alphaTarget(0); self._savePositions(); })
+            )
+            .on('click', (e, d) => { e.stopPropagation(); self._highlight(d, node, link, cardLabel); });
+
+          svg.on('click', () => {
+            self._highlighted = null;
+            node.classed('dimmed', false);
+            link.classed('dimmed', false);
+            cardLabel.classed('dimmed', false);
+          });
+
+          // Card body
+          node.append('rect').attr('width', COL_W).attr('height', (d) => tableH(d))
+            .attr('rx', R_CORNER).attr('ry', R_CORNER).attr('class', 'table-card');
+          // Header (two-rect trick for top-rounded only)
+          node.append('rect').attr('width', COL_W).attr('height', HEAD_H).attr('rx', R_CORNER).attr('ry', R_CORNER).attr('class', 'table-header-bg');
+          node.append('rect').attr('y', R_CORNER).attr('width', COL_W).attr('height', HEAD_H - R_CORNER).attr('class', 'table-header-bg');
+          // Table name
+          node.append('text').attr('class', 'table-name')
+            .attr('x', COL_W / 2).attr('y', HEAD_H / 2)
+            .attr('dominant-baseline', 'middle').attr('text-anchor', 'middle')
+            .text((d) => d.id);
+          // Field rows
+          node.each(function (d) {
+            const g = d3.select(this);
+            (d.fields || []).forEach((f, i) => {
+              const fy   = HEAD_H + PAD / 2 + i * ROW_H + ROW_H / 2;
+              const isFk = f.name?.endsWith('_id');
+              g.append('text').attr('class', isFk ? 'field-name fk' : 'field-name')
+                .attr('x', PAD).attr('y', fy).attr('dominant-baseline', 'middle').text(f.name);
+              g.append('text').attr('class', 'field-type')
+                .attr('x', COL_W - PAD).attr('y', fy)
+                .attr('dominant-baseline', 'middle').attr('text-anchor', 'end').text(f.type);
+              if (i < d.fields.length - 1) {
+                const lineY = HEAD_H + PAD / 2 + (i + 1) * ROW_H;
+                g.append('line').attr('class', 'field-divider')
+                  .attr('x1', PAD).attr('x2', COL_W - PAD).attr('y1', lineY).attr('y2', lineY);
+              }
+            });
+          });
+
+          function tick() {
+            node.attr('transform', (d) => `translate(${d.x ?? 0},${d.y ?? 0})`);
+            link.attr('d', (d) => {
+              const [x1, y1] = edgePt(d.source, d.target, tableH, true);
+              const [x2, y2] = edgePt(d.target, d.source, tableH, true);
+              return curvePath(x1, y1, x2, y2);
+            });
+            cardLabel.each(function (d) {
+              const [x1, y1] = edgePt(d.source, d.target, tableH, false);
+              const [x2, y2] = edgePt(d.target, d.source, tableH, false);
+              const dx = x2 - x1, dy = y2 - y1;
+              const len = Math.sqrt(dx * dx + dy * dy) || 1;
+              const ux = dx / len, uy = dy / len;
+              const OFFSET = 32;
+              const texts = d3.select(this).selectAll('text').nodes();
+              d3.select(texts[0]).attr('x', x1 + ux * OFFSET).attr('y', y1 + uy * OFFSET - 8);
+              d3.select(texts[1]).attr('x', x2 - ux * OFFSET).attr('y', y2 - uy * OFFSET - 8);
+            });
+          }
+
+          this._sim.on('end', () => {
+            this._nodes.forEach((d) => { d.fx = d.x; d.fy = d.y; });
+            self._savePositions();
+            self.zoomFit();
+          });
+
+          if (allPositioned) {
+            tick();
+            this._sim.alpha(0).stop();
+            this.zoomFit();
+          }
+        }
+
+        // ── highlight ──────────────────────────────────────────────────────
+
+        _highlight(d, node, link, cardLabel) {
+          if (this._highlighted === d.id) {
+            this._highlighted = null;
+            node.classed('dimmed', false);
+            link.classed('dimmed', false);
+            cardLabel.classed('dimmed', false);
+            return;
+          }
+          this._highlighted = d.id;
+          const connected = new Set([d.id]);
+          this._links.forEach((l) => {
+            const s = l.source?.id ?? l.source;
+            const t = l.target?.id ?? l.target;
+            if (s === d.id || t === d.id) { connected.add(s); connected.add(t); }
+          });
+          node.classed('dimmed', (n) => !connected.has(n.id));
+          link.classed('dimmed', (l) => {
+            const s = l.source?.id ?? l.source;
+            const t = l.target?.id ?? l.target;
+            return !connected.has(s) || !connected.has(t);
+          });
+          cardLabel.classed('dimmed', (l) => {
+            const s = l.source?.id ?? l.source;
+            const t = l.target?.id ?? l.target;
+            return !connected.has(s) || !connected.has(t);
+          });
+        }
+
+        // ── localStorage ───────────────────────────────────────────────────
+
+        _storageKey() { return `${STORAGE_KEY_PREFIX}_${this.databaseValue || 'primary'}`; }
+
+        _savePositions() {
+          try {
+            const pos = {};
+            this._nodes.forEach((d) => { pos[d.id] = { x: d.x, y: d.y }; });
+            localStorage.setItem(this._storageKey(), JSON.stringify(pos));
+          } catch (_) {}
+        }
+
+        _loadPositions() {
+          try { return JSON.parse(localStorage.getItem(this._storageKey()) || '{}'); }
+          catch (_) { return {}; }
+        }
+
+        // ── resize ─────────────────────────────────────────────────────────
+
+        _onResize() {
+          if (!this._sim) return;
+          const { clientWidth: W, clientHeight: H } = this.svgTarget;
+          this._sim.force('center', d3.forceCenter(W / 2, H / 2)).alpha(0.15).restart();
+        }
+      }
+
+      // ── path helpers ─────────────────────────────────────────────────────
+
+      function curvePath(x1, y1, x2, y2) {
+        const dx = Math.abs(x2 - x1), dy = Math.abs(y2 - y1);
+        if (dx >= dy) {
+          const mx = (x1 + x2) / 2;
+          return `M ${x1},${y1} C ${mx},${y1} ${mx},${y2} ${x2},${y2}`;
+        }
+        const my = (y1 + y2) / 2;
+        return `M ${x1},${y1} C ${x1},${my} ${x2},${my} ${x2},${y2}`;
+      }
+
+      function edgePt(src, tgt, tableH, inset) {
+        const sw = COL_W, sh = tableH(src);
+        const scx = (src.x ?? 0) + sw / 2, scy = (src.y ?? 0) + sh / 2;
+        const tcx = (tgt.x ?? 0) + COL_W / 2, tcy = (tgt.y ?? 0) + tableH(tgt) / 2;
+        const dx = tcx - scx, dy = tcy - scy;
+        const len = Math.sqrt(dx * dx + dy * dy);
+        if (len < 1) return [scx, scy];
+        const hw = sw / 2, hh = sh / 2;
+        const tx = dx === 0 ? Infinity : hw / Math.abs(dx);
+        const ty = dy === 0 ? Infinity : hh / Math.abs(dy);
+        const t  = Math.min(tx, ty) - (inset ? 4 / len : 0);
+        return [scx + dx * t, scy + dy * t];
+      }
+
+      // Start the Stimulus application and register the controller
+      const application = Application.start();
+      application.register('erd', ErdController);
+    })();
+  </script>
+</body>
+</html>

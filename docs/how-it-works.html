@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>vdb Docs — How It Works</title>
+  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="sidebar-header">
+    <a href="index.html" class="sidebar-logo">vdb</a>
+    <span class="sidebar-tagline">Interactive ERD for Rails</span>
+    <span class="sidebar-version">v0.1.0</span>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-group">
+      <div class="nav-group-label">Getting Started</div>
+      <a href="index.html">Overview</a>
+      <a href="getting-started.html">Installation</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-group-label">Reference</div>
+      <a href="configuration.html">Configuration</a>
+      <a href="how-it-works.html" class="active">How It Works</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-group-label">Guides</div>
+      <a href="example.html">Example App</a>
+      <a href="security.html">Security</a>
+    </div>
+  </nav>
+  <div class="sidebar-footer">
+    <a href="https://github.com/pniemczyk/vdb" target="_blank">&#9654; GitHub</a>
+  </div>
+</aside>
+
+<div class="topbar">
+  <button class="hamburger" id="sidebarToggle" aria-label="Toggle navigation">&#9776;</button>
+  <a href="index.html" class="topbar-home">vdb Docs</a>
+  <span class="topbar-sep">&rsaquo;</span>
+  <span class="topbar-current">How It Works</span>
+</div>
+
+<div class="layout">
+  <main class="content">
+    <div class="content-card">
+
+      <h1>How It Works</h1>
+      <p>vdb is a thin Rails engine. Every request to <code>/dev/erd</code> triggers a fresh read of your schema file, infers relationships, and delivers a static HTML page with an embedded D3 graph. No database queries, no Active Record, no caching.</p>
+
+      <h2 id="pipeline">The four-step pipeline</h2>
+
+      <ol class="step-list">
+        <li>
+          <div>
+            <strong>Schema parsing</strong>
+            <code>Vdb::SchemaToGraph</code> reads the schema file line-by-line using a simple state machine. It extracts <code>create_table</code> blocks, column definitions, <code>add_foreign_key</code> declarations, and <code>add_index</code> constraints.
+          </div>
+        </li>
+        <li>
+          <div>
+            <strong>FK inference</strong>
+            Any <code>*_id</code> column whose pluralised root matches an existing table name becomes an implicit link — unless an explicit <code>add_foreign_key</code> already covers it (no duplicates).
+          </div>
+        </li>
+        <li>
+          <div>
+            <strong>Cardinality detection</strong>
+            Every relationship starts as <em>many → one</em> (crow's-foot on the source side). If the FK column also appears in a single-column <code>unique: true</code> index, the cardinality is upgraded to <em>one → one</em> (single tick on both sides).
+          </div>
+        </li>
+        <li>
+          <div>
+            <strong>D3 rendering</strong>
+            The graph JSON (<code>{ nodes, links }</code>) is embedded in the page. A Stimulus controller drives D3's force-directed simulation, draws SVG markers (arrows, crow's-foot, single tick), and wires up all interactions.
+          </div>
+        </li>
+      </ol>
+
+      <hr>
+
+      <h2 id="schema-parsing">Schema parsing in depth</h2>
+      <p><code>Vdb::SchemaToGraph</code> (<code>app/services/vdb/schema_to_graph.rb</code>) is a pure-Ruby line-by-line parser — no eval, no metaprogramming. It handles three sections of <code>db/schema.rb</code>:</p>
+
+      <h3 id="tables">Tables and columns</h3>
+      <pre><code class="language-ruby"># Input (fragment of db/schema.rb)
+create_table "posts", force: :cascade do |t|
+  t.string  "title"
+  t.text    "body"
+  t.integer "user_id", null: false
+  t.boolean "featured"
+  t.datetime "published_at"
+  t.index ["user_id"], name: "index_posts_on_user_id"
+end
+
+# Parsed into
+{
+  id:     "posts",
+  fields: [
+    { name: "title",        type: "string" },
+    { name: "body",         type: "text" },
+    { name: "user_id",      type: "integer" },
+    { name: "featured",     type: "boolean" },
+    { name: "published_at", type: "datetime" }
+  ]
+}</code></pre>
+
+      <p>Rails-internal columns (<code>created_at</code>, <code>updated_at</code>, <code>id</code>) are preserved so the ERD shows the full real-world shape of each table.</p>
+
+      <h3 id="explicit-fks">Explicit foreign keys</h3>
+      <pre><code class="language-ruby"># Input
+add_foreign_key "posts", "users"
+
+# Becomes a link
+{ from: "posts", to: "users", fromCard: "N", toCard: "1" }</code></pre>
+
+      <h3 id="implicit-fks">Implicit FK inference</h3>
+      <p>For every <code>*_id</code> column in any table, the parser:</p>
+      <ol>
+        <li>Strips the <code>_id</code> suffix → <code>user_id</code> → <code>user</code></li>
+        <li>Pluralises → <code>users</code></li>
+        <li>Checks if <code>users</code> exists as a table in the parsed set</li>
+        <li>If yes, and no explicit FK already covers this pair, emits an implicit link</li>
+      </ol>
+
+      <pre><code class="language-ruby"># No add_foreign_key in schema, but column exists:
+t.integer "reviewer_id"
+
+# Inferred link emitted:
+{ from: "reviews", to: "reviewers", fromCard: "N", toCard: "1" }</code></pre>
+
+      <hr>
+
+      <h2 id="cardinality">Cardinality detection</h2>
+
+      <p>The rules are simple and predictable:</p>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Condition</th>
+            <th>fromCard</th>
+            <th>toCard</th>
+            <th>Visual</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Default (no unique index on FK column)</td>
+            <td><code>"N"</code></td>
+            <td><code>"1"</code></td>
+            <td>Crow's-foot &#9135; arrow</td>
+          </tr>
+          <tr>
+            <td>FK column has single-column <code>unique: true</code> index</td>
+            <td><code>"1"</code></td>
+            <td><code>"1"</code></td>
+            <td>Single-tick &#9135; arrow</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <pre><code class="language-ruby"># 1:1 — reviewers.user_id has a unique index
+t.index ["user_id"], name: "index_reviewers_on_user_id", unique: true
+# → fromCard: "1", toCard: "1"
+
+# N:1 — posts.user_id has a plain index
+t.index ["user_id"], name: "index_posts_on_user_id"
+# → fromCard: "N", toCard: "1"</code></pre>
+
+      <hr>
+
+      <h2 id="graph-json">Graph JSON format</h2>
+      <p>The parser produces a plain Ruby hash that is JSON-serialised into the page. The D3 simulation consumes it directly.</p>
+
+      <pre><code class="language-ruby">{
+  nodes: [
+    {
+      id:     "posts",
+      fields: [
+        { name: "title",   type: "string" },
+        { name: "user_id", type: "integer" }
+      ]
+    },
+    # …
+  ],
+  links: [
+    { from: "posts", to: "users", fromCard: "N", toCard: "1" },
+    { from: "posts", to: "tags",  fromCard: "N", toCard: "1" },
+    # …
+  ]
+}</code></pre>
+
+      <hr>
+
+      <h2 id="d3-rendering">D3 rendering</h2>
+
+      <p>The embedded Stimulus controller (<code>erd_controller.js</code>, inlined in the layout) drives the entire visualisation:</p>
+
+      <table>
+        <thead><tr><th>Concern</th><th>Implementation</th></tr></thead>
+        <tbody>
+          <tr><td>Force simulation</td><td>D3 <code>forceSimulation</code> with link-distance, charge, and center forces</td></tr>
+          <tr><td>Node cards</td><td>SVG <code>&lt;foreignObject&gt;</code> containing an HTML table per node</td></tr>
+          <tr><td>Relationship lines</td><td>Curved SVG <code>&lt;path&gt;</code> elements; source/target offset to card borders</td></tr>
+          <tr><td>Cardinality markers</td><td>SVG <code>&lt;marker&gt;</code> defs — arrow (1), crow's-foot (N), single-tick (1-source)</td></tr>
+          <tr><td>Search</td><td>Filters node opacity on <code>input</code> event; dimmed nodes stay in layout</td></tr>
+          <tr><td>Highlighting</td><td>Click → lowers opacity of all nodes/links <em>except</em> direct neighbours</td></tr>
+          <tr><td>Zoom / pan</td><td>D3 <code>zoom()</code> applied to the root SVG group</td></tr>
+          <tr><td>Position persistence</td><td><code>localStorage</code> keyed by <code>vdb:{dbName}</code></td></tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-tip">
+        <strong>Tip</strong>
+        D3 v7 and Stimulus v3 are loaded from <strong>jsDelivr CDN</strong> — they never touch your asset pipeline or node_modules.
+        CSP headers may need to permit the CDN domain; see the <a href="security.html">Security</a> page for details.
+      </div>
+
+      <hr>
+
+      <h2 id="excluded-tables">Excluded tables</h2>
+      <p>The parser silently drops tables matching these prefixes/names before building the graph. They would clutter the ERD without adding domain value:</p>
+
+      <pre><code class="language-ruby">EXCLUDED = %w[
+  active_storage_attachments
+  active_storage_blobs
+  active_storage_variant_records
+  action_text_rich_texts
+  ar_internal_metadata
+  schema_migrations
+  solid_cache_entries
+  solid_queue_blocked_executions
+  solid_queue_claimed_executions
+  solid_queue_failed_executions
+  solid_queue_jobs
+  solid_queue_pauses
+  solid_queue_processes
+  solid_queue_ready_executions
+  solid_queue_recurring_executions
+  solid_queue_recurring_tasks
+  solid_queue_semaphores
+  solid_cable_messages
+].freeze</code></pre>
+
+      <footer>
+        vdb v0.1.0 &mdash; MIT License &mdash;
+        <a href="https://github.com/pniemczyk/vdb">GitHub</a>
+      </footer>
+    </div>
+  </main>
+
+  <aside class="toc-sidebar">
+    <div class="toc-inner">
+      <div class="toc-title">On this page</div>
+      <nav id="toc"></nav>
+    </div>
+  </aside>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/docs.js"></script>
+</body>
+</html>

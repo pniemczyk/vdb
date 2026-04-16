@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title><%= content_for(:title) || "Example" %></title>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="application-name" content="Example">
+    <meta name="mobile-web-app-capable" content="yes">
+    <%= csrf_meta_tags %>
+    <%= csp_meta_tag %>
+
+    <%= yield :head %>
+
+    <%# Enable PWA manifest for installable apps (make sure to enable in config/routes.rb too!) %>
+    <%#= tag.link rel: "manifest", href: pwa_manifest_path(format: :json) %>
+
+    <link rel="icon" href="/icon.png" type="image/png">
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/icon.png">
+
+    <%# Includes all stylesheet files in app/assets/stylesheets %>
+    <%= stylesheet_link_tag "application" %>
+  </head>
+
+  <body style="font-family: system-ui, sans-serif; max-width: 900px; margin: 0 auto; padding: 2rem; color: #1a1a2e;">
+    <header style="margin-bottom: 2rem; padding-bottom: 1rem; border-bottom: 2px solid #e2e8f0;">
+      <h1 style="margin: 0; font-size: 1.5rem;">
+        <a href="/" style="text-decoration: none; color: #1a1a2e;">Blog Example App</a>
+      </h1>
+      <nav style="margin-top: 0.75rem; display: flex; gap: 1.5rem;">
+        <%= link_to 'Posts',     posts_path,     style: 'color: #6366f1; text-decoration: none; font-weight: 500;' %>
+        <%= link_to 'Users',     users_path,     style: 'color: #6366f1; text-decoration: none; font-weight: 500;' %>
+        <%= link_to 'Reviewers', reviewers_path, style: 'color: #6366f1; text-decoration: none; font-weight: 500;' %>
+        <a href="/dev/erd" style="color: #10b981; text-decoration: none; font-weight: 500;">&#128200; Database ERD</a>
+      </nav>
+    </header>
+
+    <main>
+      <%= yield %>
+    </main>
+
+    <footer style="margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #e2e8f0; font-size: 0.875rem; color: #64748b;">
+      Powered by <a href="https://github.com/pniemczyk/vdb" style="color: #6366f1;">vdb</a> — view the
+      <a href="/dev/erd" style="color: #6366f1;">Database ERD</a>
+    </footer>
+  </body>
+</html>

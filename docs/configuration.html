@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>vdb Docs — Configuration</title>
+  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="sidebar-header">
+    <a href="index.html" class="sidebar-logo">vdb</a>
+    <span class="sidebar-tagline">Interactive ERD for Rails</span>
+    <span class="sidebar-version">v0.1.0</span>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-group">
+      <div class="nav-group-label">Getting Started</div>
+      <a href="index.html">Overview</a>
+      <a href="getting-started.html">Installation</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-group-label">Reference</div>
+      <a href="configuration.html" class="active">Configuration</a>
+      <a href="how-it-works.html">How It Works</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-group-label">Guides</div>
+      <a href="example.html">Example App</a>
+      <a href="security.html">Security</a>
+    </div>
+  </nav>
+  <div class="sidebar-footer">
+    <a href="https://github.com/pniemczyk/vdb" target="_blank">&#9654; GitHub</a>
+  </div>
+</aside>
+
+<div class="topbar">
+  <button class="hamburger" id="sidebarToggle" aria-label="Toggle navigation">&#9776;</button>
+  <a href="index.html" class="topbar-home">vdb Docs</a>
+  <span class="topbar-sep">&rsaquo;</span>
+  <span class="topbar-current">Configuration</span>
+</div>
+
+<div class="layout">
+  <main class="content">
+    <div class="content-card">
+
+      <h1>Configuration</h1>
+      <p>vdb works with zero configuration — <code>db/schema.rb</code> is parsed automatically and auth is disabled by default. Use the initializer to customise behaviour.</p>
+
+      <h2 id="reference">Reference</h2>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Option</th>
+            <th>Type</th>
+            <th>Default</th>
+            <th>Description</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>username</code></td>
+            <td><code>String | nil</code></td>
+            <td><code>nil</code></td>
+            <td>HTTP Basic Auth username. Set both <code>username</code> and <code>password</code> to enable auth. Either one alone is ignored.</td>
+          </tr>
+          <tr>
+            <td><code>password</code></td>
+            <td><code>String | nil</code></td>
+            <td><code>nil</code></td>
+            <td>HTTP Basic Auth password. Compared using <code>ActiveSupport::SecurityUtils.secure_compare</code>.</td>
+          </tr>
+          <tr>
+            <td><code>databases</code></td>
+            <td><code>Hash&lt;String, Pathname|String|nil&gt;</code></td>
+            <td><code>{ 'primary' =&gt; nil }</code></td>
+            <td>Schema files to expose. Each key becomes a tab label. A <code>nil</code> value auto-resolves to <code>db/schema.rb</code>.</td>
+          </tr>
+          <tr>
+            <td><code>title</code></td>
+            <td><code>String</code></td>
+            <td><code>'Database ERD'</code></td>
+            <td>Text shown in the browser tab and page header.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2 id="initializer">Initializer</h2>
+      <p>Create <code>config/initializers/vdb.rb</code> with a <code>Vdb.configure</code> block:</p>
+
+      <pre><code class="language-ruby"># config/initializers/vdb.rb
+
+return unless Rails.env.development?
+
+Vdb.configure do |c|
+  c.username  = ENV.fetch('VDB_USER', nil)
+  c.password  = ENV.fetch('VDB_PASS', nil)
+  c.databases = { 'primary' => nil }
+  c.title     = 'Database ERD'
+end</code></pre>
+
+      <div class="callout callout-note">
+        <strong>Note</strong>
+        Always guard the initializer with <code>return unless Rails.env.development?</code>.
+        vdb controllers already check the environment, but keeping sensitive config out of
+        production processes is good hygiene.
+      </div>
+
+      <hr>
+
+      <h2 id="username-password">Authentication</h2>
+      <p>HTTP Basic Auth is enabled when <em>both</em> <code>username</code> and <code>password</code> are non-<code>nil</code>. The comparison uses Rails' <code>secure_compare</code> to prevent timing attacks.</p>
+
+      <pre><code class="language-ruby">Vdb.configure do |c|
+  c.username = ENV.fetch('VDB_USER')   # e.g. "admin"
+  c.password = ENV.fetch('VDB_PASS')   # e.g. "s3cr3t"
+end</code></pre>
+
+      <p>Set the environment variables in your shell or <code>.env</code> file:</p>
+
+      <pre><code class="language-bash">export VDB_USER=admin
+export VDB_PASS=s3cr3t</code></pre>
+
+      <div class="callout callout-warning">
+        <strong>Warning</strong>
+        Never hard-code credentials in the initializer. Use environment variables or Rails credentials (<code>rails credentials:edit</code>).
+      </div>
+
+      <hr>
+
+      <h2 id="multiple-schemas">Multiple schema files</h2>
+      <p>If your app uses multiple databases (e.g. primary + a separate audit database), expose each schema as a named tab:</p>
+
+      <pre><code class="language-ruby">Vdb.configure do |c|
+  c.databases = {
+    'primary' => nil,   # auto-resolves to db/schema.rb
+    'audit'   => Rails.root.join('db', 'audit_schema.rb'),
+    'shard'   => Rails.root.join('db', 'shard_schema.rb')
+  }
+end</code></pre>
+
+      <p>Each key appears as a clickable tab in the header. The URL parameter <code>?database=audit</code> selects the tab directly, which is useful for deep-linking from Slack or a wiki.</p>
+
+      <h3 id="url-params">URL routing</h3>
+      <table>
+        <thead><tr><th>URL</th><th>What it shows</th></tr></thead>
+        <tbody>
+          <tr><td><code>/dev/erd</code></td><td>First (or only) database tab</td></tr>
+          <tr><td><code>/dev/erd?database=audit</code></td><td><code>audit</code> tab</td></tr>
+          <tr><td><code>/dev/erd?database=shard</code></td><td><code>shard</code> tab</td></tr>
+          <tr><td><code>/dev/erd/parse</code></td><td>JSON API — schema text → graph data</td></tr>
+        </tbody>
+      </table>
+
+      <hr>
+
+      <h2 id="title">Custom title</h2>
+      <p>The title appears in the browser tab and in the top-left header of the ERD page:</p>
+
+      <pre><code class="language-ruby">Vdb.configure do |c|
+  c.title = 'Acme Corp — Database ERD'
+end</code></pre>
+
+      <hr>
+
+      <h2 id="reset">Resetting config</h2>
+      <p>In tests or when you need a clean slate:</p>
+
+      <pre><code class="language-ruby">Vdb.reset_config!</code></pre>
+
+      <p>This restores all options to their defaults.</p>
+
+      <hr>
+
+      <h2 id="api">Ruby API</h2>
+      <table class="api-table">
+        <thead><tr><th>Method</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>Vdb.configure { |c| ... }</td>
+            <td>Block-based configuration. Yields a <code>Vdb::Config</code> instance.</td>
+          </tr>
+          <tr>
+            <td>Vdb.config</td>
+            <td>Returns the current <code>Vdb::Config</code> object.</td>
+          </tr>
+          <tr>
+            <td>Vdb.reset_config!</td>
+            <td>Replaces the config with a fresh default instance.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <footer>
+        vdb v0.1.0 &mdash; MIT License &mdash;
+        <a href="https://github.com/pniemczyk/vdb">GitHub</a>
+      </footer>
+    </div>
+  </main>
+
+  <aside class="toc-sidebar">
+    <div class="toc-inner">
+      <div class="toc-title">On this page</div>
+      <nav id="toc"></nav>
+    </div>
+  </aside>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/docs.js"></script>
+</body>
+</html>

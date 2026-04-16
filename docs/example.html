@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>vdb Docs — Example App</title>
+  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="sidebar-header">
+    <a href="index.html" class="sidebar-logo">vdb</a>
+    <span class="sidebar-tagline">Interactive ERD for Rails</span>
+    <span class="sidebar-version">v0.1.0</span>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-group">
+      <div class="nav-group-label">Getting Started</div>
+      <a href="index.html">Overview</a>
+      <a href="getting-started.html">Installation</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-group-label">Reference</div>
+      <a href="configuration.html">Configuration</a>
+      <a href="how-it-works.html">How It Works</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-group-label">Guides</div>
+      <a href="example.html" class="active">Example App</a>
+      <a href="security.html">Security</a>
+    </div>
+  </nav>
+  <div class="sidebar-footer">
+    <a href="https://github.com/pniemczyk/vdb" target="_blank">&#9654; GitHub</a>
+  </div>
+</aside>
+
+<div class="topbar">
+  <button class="hamburger" id="sidebarToggle" aria-label="Toggle navigation">&#9776;</button>
+  <a href="index.html" class="topbar-home">vdb Docs</a>
+  <span class="topbar-sep">&rsaquo;</span>
+  <span class="topbar-current">Example App</span>
+</div>
+
+<div class="layout">
+  <main class="content">
+    <div class="content-card">
+
+      <h1>Example App</h1>
+      <p>The <code>example/</code> directory in the vdb repository is a self-contained Rails 8 blog application that ships with vdb pre-wired. It demonstrates every feature of the gem on a realistic seven-table schema.</p>
+
+      <div class="callout callout-tip">
+        <strong>Run it yourself</strong>
+        <code>cd example &amp;&amp; bundle install &amp;&amp; bin/rails db:migrate db:seed &amp;&amp; bin/rails server</code>
+        — then open <a href="http://localhost:3000/dev/erd">http://localhost:3000/dev/erd</a>.
+      </div>
+
+      <h2 id="schema">Schema</h2>
+      <p>The blog models a content platform with authors, expert reviewers, posts, threaded comments, and taxonomy tags.</p>
+
+      <div class="rel-diagram">users ──&lt; posts ──&lt; reviews &gt;── reviewers ──&gt; users
+  │          │
+  └──&lt; comments (self-referential: parent_id)
+               │
+          post_tags &gt;── tags</div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-bottom:24px;">
+        <div class="schema-table">
+          <div class="schema-table-header">users</div>
+          <div class="schema-table-body">
+            <div class="schema-row"><span>name</span><span class="schema-col-type">string</span></div>
+            <div class="schema-row"><span>email</span><span class="schema-col-type">string</span></div>
+            <div class="schema-row"><span>bio</span><span class="schema-col-type">text</span></div>
+            <div class="schema-row"><span>role</span><span class="schema-col-type">string</span></div>
+            <div class="schema-row"><span>avatar_url</span><span class="schema-col-type">string</span></div>
+            <div class="schema-row"><span>verified_at</span><span class="schema-col-type">datetime</span></div>
+          </div>
+        </div>
+        <div class="schema-table">
+          <div class="schema-table-header">posts</div>
+          <div class="schema-table-body">
+            <div class="schema-row"><span class="schema-col-fk">user_id</span><span class="schema-col-type">integer</span></div>
+            <div class="schema-row"><span>title</span><span class="schema-col-type">string</span></div>
+            <div class="schema-row"><span>body</span><span class="schema-col-type">text</span></div>
+            <div class="schema-row"><span>status</span><span class="schema-col-type">string</span></div>
+            <div class="schema-row"><span>featured</span><span class="schema-col-type">boolean</span></div>
+            <div class="schema-row"><span>published_at</span><span class="schema-col-type">datetime</span></div>
+          </div>
+        </div>
+        <div class="schema-table">
+          <div class="schema-table-header">reviewers</div>
+          <div class="schema-table-body">
+            <div class="schema-row"><span class="schema-col-fk">user_id</span><span class="schema-col-type">integer</span></div>
+            <div class="schema-row"><span>specialization</span><span class="schema-col-type">string</span></div>
+            <div class="schema-row"><span>bio</span><span class="schema-col-type">text</span></div>
+            <div class="schema-row"><span>rating</span><span class="schema-col-type">decimal</span></div>
+            <div class="schema-row"><span>verified_at</span><span class="schema-col-type">datetime</span></div>
+          </div>
+        </div>
+        <div class="schema-table">
+          <div class="schema-table-header">reviews</div>
+          <div class="schema-table-body">
+            <div class="schema-row"><span class="schema-col-fk">post_id</span><span class="schema-col-type">integer</span></div>
+            <div class="schema-row"><span class="schema-col-fk">reviewer_id</span><span class="schema-col-type">integer</span></div>
+            <div class="schema-row"><span>rating</span><span class="schema-col-type">integer</span></div>
+            <div class="schema-row"><span>content</span><span class="schema-col-type">text</span></div>
+            <div class="schema-row"><span>approved</span><span class="schema-col-type">boolean</span></div>
+            <div class="schema-row"><span>approved_at</span><span class="schema-col-type">datetime</span></div>
+          </div>
+        </div>
+        <div class="schema-table">
+          <div class="schema-table-header">comments</div>
+          <div class="schema-table-body">
+            <div class="schema-row"><span class="schema-col-fk">post_id</span><span class="schema-col-type">integer</span></div>
+            <div class="schema-row"><span class="schema-col-fk">user_id</span><span class="schema-col-type">integer</span></div>
+            <div class="schema-row"><span>parent_id</span><span class="schema-col-type">integer</span></div>
+            <div class="schema-row"><span>body</span><span class="schema-col-type">text</span></div>
+          </div>
+        </div>
+        <div class="schema-table">
+          <div class="schema-table-header">tags</div>
+          <div class="schema-table-body">
+            <div class="schema-row"><span>name</span><span class="schema-col-type">string</span></div>
+            <div class="schema-row"><span>slug</span><span class="schema-col-type">string</span></div>
+            <div class="schema-row"><span>color</span><span class="schema-col-type">string</span></div>
+          </div>
+        </div>
+        <div class="schema-table">
+          <div class="schema-table-header">post_tags</div>
+          <div class="schema-table-body">
+            <div class="schema-row"><span class="schema-col-fk">post_id</span><span class="schema-col-type">integer</span></div>
+            <div class="schema-row"><span class="schema-col-fk">tag_id</span><span class="schema-col-type">integer</span></div>
+          </div>
+        </div>
+      </div>
+
+      <p>Notable relationship patterns this schema exercises:</p>
+      <ul>
+        <li><strong>1:N</strong> — <code>users → posts</code>, <code>posts → reviews</code>, <code>posts → comments</code></li>
+        <li><strong>1:1</strong> — <code>users ↔ reviewers</code> (unique index on <code>reviewers.user_id</code>)</li>
+        <li><strong>N:M via join table</strong> — <code>posts ↔ tags</code> through <code>post_tags</code></li>
+        <li><strong>Self-referential</strong> — <code>comments.parent_id</code> for threaded replies</li>
+        <li><strong>Inferred FK</strong> — <code>comments.parent_id</code> not in <code>add_foreign_key</code>; vdb infers it automatically</li>
+      </ul>
+
+      <hr>
+
+      <h2 id="vdb-integration">vdb integration</h2>
+
+      <h3 id="gemfile">Gemfile</h3>
+      <pre><code class="language-ruby">group :development do
+  gem 'vdb', path: '..'   # path reference to parent gem directory
+end</code></pre>
+
+      <h3 id="routes-rb">config/routes.rb</h3>
+      <pre><code class="language-ruby">Rails.application.routes.draw do
+  mount Vdb::Engine, at: '/dev/erd'
+
+  root 'posts#index'
+  resources :posts,     only: %i[index show]
+  resources :users,     only: %i[index show]
+  resources :reviewers, only: %i[index show]
+end</code></pre>
+
+      <h3 id="initializer-rb">config/initializers/vdb.rb</h3>
+      <pre><code class="language-ruby">return unless Rails.env.development?
+
+Vdb.configure do |c|
+  c.databases = { 'primary' => nil }   # auto-resolves to db/schema.rb
+  c.title     = 'Blog ERD — vdb example'
+end</code></pre>
+
+      <hr>
+
+      <h2 id="seed-data">Sample data</h2>
+      <p><code>db/seeds.rb</code> loads a realistic dataset so you can explore the app immediately after setup:</p>
+
+      <table>
+        <thead><tr><th>Record type</th><th>Count</th><th>Notable details</th></tr></thead>
+        <tbody>
+          <tr><td>Users</td><td>4</td><td>Alice, Bob, Carol (editor), Dave — different roles</td></tr>
+          <tr><td>Reviewers</td><td>3</td><td>Bob (Performance), Carol (Database), Dave (Security) — verified</td></tr>
+          <tr><td>Posts</td><td>4</td><td>3 published, 1 draft — covering Rails, RSpec, PostgreSQL, JWT</td></tr>
+          <tr><td>Tags</td><td>6</td><td>Ruby, Rails, Performance, Database, Testing, Security</td></tr>
+          <tr><td>Post-tag joins</td><td>12</td><td>3 tags per post</td></tr>
+          <tr><td>Reviews</td><td>4</td><td>Ratings 4–5, mixed approved status</td></tr>
+          <tr><td>Comments</td><td>4</td><td>Includes one threaded reply (parent_id set)</td></tr>
+        </tbody>
+      </table>
+
+      <hr>
+
+      <h2 id="screenshots">ERD screenshots</h2>
+
+      <h3 id="screenshot-overview">Full ERD — all tables</h3>
+      <div class="screenshot-wrap">
+        <img src="assets/images/erd-wide.png" alt="All 7 tables of the blog schema visible in the vdb ERD">
+        <div class="screenshot-caption">All seven tables rendered by D3's force simulation. FK columns are highlighted in cyan. Crow's-foot and single-tick markers indicate cardinality.</div>
+      </div>
+
+      <h3 id="screenshot-search">Table search</h3>
+      <div class="screenshot-wrap">
+        <img src="assets/images/erd-search.png" alt="Search field filtered to 'post' — matching tables are bright, others dimmed">
+        <div class="screenshot-caption">Typing <code>post</code> in the search box immediately dims non-matching tables. <code>posts</code> and <code>post_tags</code> stay fully visible; everything else fades back.</div>
+      </div>
+
+      <h3 id="screenshot-highlighted">Relationship highlighting</h3>
+      <div class="screenshot-wrap">
+        <img src="assets/images/erd-highlighted.png" alt="The posts table is clicked — its direct neighbours are highlighted">
+        <div class="screenshot-caption">Clicking a table header highlights it and all its direct relationships. Unrelated tables dim so you can trace connections without distraction.</div>
+      </div>
+
+      <h3 id="screenshot-app">Application pages</h3>
+      <div class="screenshot-grid">
+        <div class="screenshot-wrap" style="margin-bottom:0;">
+          <img src="assets/images/app-posts.png" alt="Blog posts list page">
+          <div class="screenshot-caption">Posts index — author, tags, review count</div>
+        </div>
+        <div class="screenshot-wrap" style="margin-bottom:0;">
+          <img src="assets/images/app-post-detail.png" alt="Single post detail with reviews and comments">
+          <div class="screenshot-caption">Post detail — reviews with ratings, threaded comments</div>
+        </div>
+      </div>
+      <div style="margin-top:16px;" class="screenshot-grid">
+        <div class="screenshot-wrap" style="margin-bottom:0;">
+          <img src="assets/images/app-users.png" alt="Users list page">
+          <div class="screenshot-caption">Users — reviewer badge for credentialed users</div>
+        </div>
+        <div class="screenshot-wrap" style="margin-bottom:0;">
+          <img src="assets/images/app-reviewers.png" alt="Reviewers list page">
+          <div class="screenshot-caption">Reviewers — specialization, rating, verified status</div>
+        </div>
+      </div>
+
+      <hr>
+
+      <h2 id="run-it">Run the example</h2>
+      <pre><code class="language-bash">cd example
+bundle install
+bin/rails db:migrate
+bin/rails db:seed
+bin/rails server</code></pre>
+
+      <p>Then visit:</p>
+      <table>
+        <thead><tr><th>URL</th><th>Page</th></tr></thead>
+        <tbody>
+          <tr><td><code>http://localhost:3000</code></td><td>Posts index</td></tr>
+          <tr><td><code>http://localhost:3000/users</code></td><td>Users list</td></tr>
+          <tr><td><code>http://localhost:3000/reviewers</code></td><td>Reviewers list</td></tr>
+          <tr><td><code>http://localhost:3000/dev/erd</code></td><td><strong>Database ERD</strong></td></tr>
+        </tbody>
+      </table>
+
+      <footer>
+        vdb v0.1.0 &mdash; MIT License &mdash;
+        <a href="https://github.com/pniemczyk/vdb">GitHub</a>
+      </footer>
+    </div>
+  </main>
+
+  <aside class="toc-sidebar">
+    <div class="toc-inner">
+      <div class="toc-title">On this page</div>
+      <nav id="toc"></nav>
+    </div>
+  </aside>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/docs.js"></script>
+</body>
+</html>

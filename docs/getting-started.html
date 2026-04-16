@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>vdb Docs — Installation</title>
+  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="sidebar-header">
+    <a href="index.html" class="sidebar-logo">vdb</a>
+    <span class="sidebar-tagline">Interactive ERD for Rails</span>
+    <span class="sidebar-version">v0.1.0</span>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-group">
+      <div class="nav-group-label">Getting Started</div>
+      <a href="index.html">Overview</a>
+      <a href="getting-started.html" class="active">Installation</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-group-label">Reference</div>
+      <a href="configuration.html">Configuration</a>
+      <a href="how-it-works.html">How It Works</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-group-label">Guides</div>
+      <a href="example.html">Example App</a>
+      <a href="security.html">Security</a>
+    </div>
+  </nav>
+  <div class="sidebar-footer">
+    <a href="https://github.com/pniemczyk/vdb" target="_blank">&#9654; GitHub</a>
+  </div>
+</aside>
+
+<div class="topbar">
+  <button class="hamburger" id="sidebarToggle" aria-label="Toggle navigation">&#9776;</button>
+  <a href="index.html" class="topbar-home">vdb Docs</a>
+  <span class="topbar-sep">&rsaquo;</span>
+  <span class="topbar-current">Installation</span>
+</div>
+
+<div class="layout">
+  <main class="content">
+    <div class="content-card">
+
+      <h1>Installation</h1>
+      <p>Get vdb running in an existing Rails app in under two minutes. There are two paths: the <strong>automated installer</strong> (recommended) or the <strong>manual setup</strong>.</p>
+
+      <h2 id="automated">Automated installer</h2>
+
+      <p><strong>Step 1</strong> — add the gem to your <code>Gemfile</code>:</p>
+
+      <pre><code class="language-ruby">group :development do
+  gem 'vdb'
+end</code></pre>
+
+      <p><strong>Step 2</strong> — install:</p>
+
+      <pre><code class="language-bash">bundle install</code></pre>
+
+      <p><strong>Step 3</strong> — run the installer task:</p>
+
+      <pre><code class="language-bash">rails vdb:install</code></pre>
+
+      <p>The task automatically:</p>
+      <ul>
+        <li>Appends a <code>mount Vdb::Engine</code> line inside your <code>config/routes.rb</code></li>
+        <li>Creates <code>config/initializers/vdb.rb</code> with sensible defaults</li>
+        <li>Prints a summary of what was changed</li>
+      </ul>
+
+      <p><strong>Step 4</strong> — start your server and visit:</p>
+
+      <pre><code class="language-bash">bin/rails server
+# then open http://localhost:3000/dev/erd</code></pre>
+
+      <hr>
+
+      <h2 id="manual">Manual setup</h2>
+
+      <h3 id="gemfile">1. Gemfile</h3>
+      <p>Add vdb to the <code>:development</code> group only. It should never ship to production:</p>
+
+      <pre><code class="language-ruby"># Gemfile
+
+group :development do
+  gem 'vdb'
+end</code></pre>
+
+      <pre><code class="language-bash">bundle install</code></pre>
+
+      <h3 id="routes">2. Mount the engine</h3>
+      <p>Add the mount inside <code>config/routes.rb</code>. Wrapping in <code>Rails.env.development?</code> is optional but adds an extra guard:</p>
+
+      <pre><code class="language-ruby"># config/routes.rb
+
+Rails.application.routes.draw do
+  # Mount vdb at any path you like
+  mount Vdb::Engine, at: '/dev/erd'
+
+  # …rest of your routes
+end</code></pre>
+
+      <div class="callout callout-note">
+        <strong>Note</strong>
+        The <code>at:</code> path is entirely up to you. <code>/dev/erd</code>, <code>/erd</code>, <code>/db-diagram</code> — all work.
+        Just make sure it does not clash with an existing route.
+      </div>
+
+      <h3 id="initializer">3. Initializer (optional)</h3>
+      <p>Create <code>config/initializers/vdb.rb</code> only if you need to change the defaults. Without it, vdb reads <code>db/schema.rb</code> and uses no authentication:</p>
+
+      <pre><code class="language-ruby"># config/initializers/vdb.rb
+
+return unless Rails.env.development?
+
+Vdb.configure do |c|
+  # HTTP Basic Auth — leave username nil to disable (default)
+  c.username = ENV.fetch('VDB_USER', nil)
+  c.password = ENV.fetch('VDB_PASS', nil)
+
+  # Extra schema files to expose as tabs.
+  # 'primary' with nil auto-resolves to db/schema.rb.
+  c.databases = {
+    'primary' => nil,
+    'audit'   => Rails.root.join('db', 'audit_schema.rb')
+  }
+
+  # Title shown in the page header and browser tab
+  c.title = 'My App — Database ERD'
+end</code></pre>
+
+      <div class="callout callout-tip">
+        <strong>Tip</strong>
+        Keep the <code>return unless Rails.env.development?</code> guard at the top. It ensures the initializer
+        is a no-op if this file is somehow loaded in production (e.g. via a shared initializer loader).
+      </div>
+
+      <hr>
+
+      <h2 id="verify">Verify it works</h2>
+
+      <p>Start the Rails development server and navigate to the path you mounted the engine at:</p>
+
+      <pre><code class="language-bash">bin/rails server</code></pre>
+
+      <p>Then open <code>http://localhost:3000/dev/erd</code> in your browser. You should see:</p>
+      <ul>
+        <li>A dark canvas with your tables rendered as node cards</li>
+        <li>Relationship lines connecting foreign keys</li>
+        <li>Crow's-foot / single-tick cardinality markers on every link</li>
+        <li>A search input, zoom controls, and fit-to-screen button in the toolbar</li>
+      </ul>
+
+      <div class="screenshot-wrap">
+        <img src="assets/images/erd-overview.png" alt="vdb ERD showing tables after initial load">
+        <div class="screenshot-caption">First load — tables placed by D3's force simulation. Drag to rearrange; positions persist to localStorage.</div>
+      </div>
+
+      <h2 id="troubleshooting">Troubleshooting</h2>
+
+      <h3 id="blank-canvas">Blank canvas / no tables</h3>
+      <p>vdb reads <code>db/schema.rb</code>. If it does not exist, run <code>bin/rails db:migrate</code> first to generate it.</p>
+
+      <h3 id="routing-error">Routing error on <code>/dev/erd</code></h3>
+      <p>Make sure the <code>mount Vdb::Engine</code> line is present in <code>config/routes.rb</code> and that you restarted the server after adding it.</p>
+
+      <h3 id="wrong-schema">Showing wrong schema file</h3>
+      <p>Check the <code>databases</code> config key. A value of <code>nil</code> auto-resolves to <code>db/schema.rb</code>. To point at a different file, pass the absolute path:</p>
+
+      <pre><code class="language-ruby">c.databases = {
+  'primary' => Rails.root.join('db', 'schema.rb'),
+  'shard'   => Rails.root.join('db', 'shard_schema.rb')
+}</code></pre>
+
+      <hr>
+
+      <h2 id="next-steps">Next steps</h2>
+      <ul>
+        <li><a href="configuration.html">Configuration reference</a> — all options explained</li>
+        <li><a href="how-it-works.html">How it works</a> — schema parsing &amp; FK inference internals</li>
+        <li><a href="example.html">Example app</a> — a walkthrough of a blog schema with vdb wired in</li>
+        <li><a href="security.html">Security</a> — Basic Auth setup, CSP notes</li>
+      </ul>
+
+      <footer>
+        vdb v0.1.0 &mdash; MIT License &mdash;
+        <a href="https://github.com/pniemczyk/vdb">GitHub</a>
+      </footer>
+    </div>
+  </main>
+
+  <aside class="toc-sidebar">
+    <div class="toc-inner">
+      <div class="toc-title">On this page</div>
+      <nav id="toc"></nav>
+    </div>
+  </aside>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/docs.js"></script>
+</body>
+</html>

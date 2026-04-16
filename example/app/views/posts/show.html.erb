@@ -1,0 +1,38 @@
+<% content_for :title, @post.title %>
+
+<%= link_to "&larr; All Posts", posts_path, style: "color: #6366f1; text-decoration: none;" %>
+
+<h2 style="margin-top: 1rem;"><%= @post.title %></h2>
+<p style="color: #64748b; font-size: 0.875rem;">
+  By <%= @post.user.name %> &middot; Status: <strong><%= @post.status %></strong>
+  <% if @post.tags.any? %>
+    &middot; Tags: <%= @post.tags.map(&:name).join(', ') %>
+  <% end %>
+</p>
+
+<div style="margin: 1.5rem 0; line-height: 1.7;"><%= @post.body %></div>
+
+<% if @post.reviews.any? %>
+  <h3>Reviews (<%= @post.reviews.count %>)</h3>
+  <% @post.reviews.each do |review| %>
+    <div style="border-left: 3px solid #6366f1; padding-left: 1rem; margin-bottom: 1rem;">
+      <p style="margin: 0 0 0.25rem; font-weight: 500;">
+        <%= review.reviewer.user.name %> &middot; Rating: <%= review.rating %>/5
+        <% if review.approved? %>
+          <span style="color: #10b981;">&#10003; Approved</span>
+        <% end %>
+      </p>
+      <p style="margin: 0; color: #374151;"><%= review.content %></p>
+    </div>
+  <% end %>
+<% end %>
+
+<% if @post.comments.any? %>
+  <h3>Comments (<%= @post.comments.count %>)</h3>
+  <% @post.comments.where(parent_id: nil).each do |comment| %>
+    <div style="border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.75rem; margin-bottom: 0.75rem;">
+      <p style="margin: 0 0 0.25rem; font-size: 0.875rem; color: #64748b;"><%= comment.user.name %></p>
+      <p style="margin: 0;"><%= comment.body %></p>
+    </div>
+  <% end %>
+<% end %>
